@@ -29,6 +29,19 @@ resultados = []
 tarjetas = []
 indice_sel = None
 caratula_ref = None
+idioma = "es"
+texto_estado = None
+
+
+def tr(es, en):
+    return en if idioma == "en" else es
+
+
+def mostrar_estado(texto, color="#1DB954"):
+    """texto es una función, para poder traducirlo al cambiar de idioma"""
+    global texto_estado
+    texto_estado = texto
+    estado.configure(text=texto(), text_color=color)
 
 
 def cargar_carpeta():
@@ -60,7 +73,7 @@ def buscar(event=None):
     texto = entrada.get().strip()
     if not texto:
         return
-    estado.configure(text="Buscando en YouTube Music...", text_color="#b3b3b3")
+    mostrar_estado(lambda: tr("Buscando en YouTube Music...", "Searching YouTube Music..."), "#b3b3b3")
 
     def tarea():
         global resultados
@@ -68,7 +81,7 @@ def buscar(event=None):
             resultados = ytm.search(texto, filter="songs")[:5]
             ventana.after(0, mostrar_resultados)
         except Exception as err:
-            ventana.after(0, lambda e=err: estado.configure(text=f"Error al buscar: {e}", text_color="#ff5555"))
+            ventana.after(0, lambda e=err: mostrar_estado(lambda: tr("Error al buscar", "Search error") + f": {e}", "#ff5555"))
 
     threading.Thread(target=tarea, daemon=True).start()
 
@@ -92,9 +105,9 @@ def mostrar_resultados():
 
     if resultados:
         seleccionar(0)
-        estado.configure(text="Elige una canción y pulsa Descargar MP3.", text_color="#b3b3b3")
+        mostrar_estado(lambda: tr("Elige una canción y pulsa Descargar MP3.", "Pick a song and click Download MP3."), "#b3b3b3")
     else:
-        estado.configure(text="Sin resultados.", text_color="#ffaa00")
+        mostrar_estado(lambda: tr("Sin resultados.", "No results."), "#ffaa00")
 
 
 def seleccionar(idx):
@@ -140,7 +153,7 @@ def descargar():
     btn_descargar.configure(state="disabled")
     barra.configure(mode="indeterminate")
     barra.start()
-    estado.configure(text=f"Descargando: {cancion['title']}...", text_color="#1DB954")
+    mostrar_estado(lambda: tr("Descargando", "Downloading") + f": {cancion['title']}...")
 
     def tarea():
         try:
@@ -150,10 +163,11 @@ def descargar():
             nombre = re.sub(r'[\\/:*?"<>|]', "", f"{artista} - {titulo}").strip(" .")
             opciones = {
                 "format": "bestaudio/best",
-                "outtmpl": str(carpeta_destino / f"{nombre}").replace("%", "%%") + ".%(ext)s",
+                "outtmpl": str(carpeta_destino / nombre).replace("%", "%%") + ".%(ext)s",
                 "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "320"}],
                 "quiet": True,
                 "no_warnings": True,
+                "noprogress": True,
             }
             if (BASE_DIR / "ffmpeg.exe").exists():
                 opciones["ffmpeg_location"] = str(BASE_DIR)
@@ -174,9 +188,9 @@ def descargar():
             audio.tags.add(APIC(encoding=1, mime="image/jpeg", type=3, desc="Cover", data=foto))
             audio.save(v2_version=3)
 
-            ventana.after(0, lambda: finalizar(f"¡Listo! {nombre}.mp3", "#1DB954", True))
+            ventana.after(0, lambda: finalizar(lambda: tr("¡Listo!", "Done!") + f" {nombre}.mp3", "#1DB954", True))
         except Exception as err:
-            ventana.after(0, lambda e=err: finalizar(f"Error: {e}", "#ff5555", False))
+            ventana.after(0, lambda e=err: finalizar(lambda: f"Error: {e}", "#ff5555", False))
 
     threading.Thread(target=tarea, daemon=True).start()
 
@@ -185,54 +199,64 @@ def finalizar(mensaje, color, ok):
     barra.stop()
     barra.configure(mode="determinate")
     barra.set(1 if ok else 0)
-    estado.configure(text=mensaje, text_color=color)
+    mostrar_estado(mensaje, color)
     btn_descargar.configure(state="normal")
 
 
-def importar_csv():
+def avisar(texto):
+    ventana.after(0, lambda: mostrar_estado(texto))
+
+
+def leer_csv(ruta):
+    with open(ruta, encoding="utf-8-sig", newline="") as f:
+        filas = [x for x in csv.DictReader(f) if x.get("Track name")]
+    if not filas:
+        raise ValueError(tr("CSV vacío o sin la columna 'Track name'", "Empty CSV or no 'Track name' column"))
+    return filas
+
+
+def lanzar_csv(trabajo):
     ruta = filedialog.askopenfilename(filetypes=[("CSV", "*.csv")])
     if not ruta:
         return
+    destino = carpeta_destino
     btn_csv.configure(state="disabled")
-    threading.Thread(target=bajar_csv, args=(ruta, carpeta_destino), daemon=True).start()
+    barra.set(0)
+
+    def activar():
+        btn_csv.configure(state="normal")
+
+    def tarea():
+        try:
+            trabajo(leer_csv(ruta), destino)
+        except Exception as e:
+            avisar(lambda e=e: f"Error: {e}")
+        finally:
+            ventana.after(0, activar)
+
+    threading.Thread(target=tarea, daemon=True).start()
 
 
-def avisar(texto):
-    ventana.after(0, lambda: estado.configure(text=texto, text_color="#1DB954"))
-
-
-def bajar_csv(ruta, destino):
+def bajar_csv(filas, destino):
     fallos = []
-    try:
-        with open(ruta, encoding="utf-8-sig", newline="") as f:
-            filas = [x for x in csv.DictReader(f) if x.get("Track name")]
-        if not filas:
-            avisar("CSV vacío o sin la columna 'Track name'")
-            return
-        for i, fila in enumerate(filas, 1):
-            titulo, artista = fila["Track name"], fila.get("Artist name", "")
-            avisar(f"{i}/{len(filas)}: {titulo}")
-            ventana.after(0, lambda v=(i - 1) / len(filas): barra.set(v))
-            try:
-                carpeta = destino / limpiar(fila.get("Playlist name") or "Importadas")
-                carpeta.mkdir(parents=True, exist_ok=True)
-                descargar_cancion(ytm, titulo, artista, carpeta)
-            except Exception as e:
-                fallos.append(f"{artista} - {titulo}: {e}")
-            time.sleep(2)
-        destino.mkdir(parents=True, exist_ok=True)
-        (destino / "fallos.txt").write_text("\n".join(fallos), encoding="utf-8")
-        ventana.after(0, lambda: barra.set(1))
-        avisar(f"Terminado. Fallos: {len(fallos)}")
-    except Exception as e:
-        avisar(f"Error: {e}")
-    finally:
-        ventana.after(0, lambda: btn_csv.configure(state="normal"))
+    for i, fila in enumerate(filas, 1):
+        titulo, artista = fila["Track name"], fila.get("Artist name", "")
+        avisar(lambda i=i, t=titulo: tr("Descargando", "Downloading") + f" {i}/{len(filas)}: {t}")
+        try:
+            carpeta = destino / limpiar(fila.get("Playlist name") or "Importadas")
+            carpeta.mkdir(parents=True, exist_ok=True)
+            descargar_cancion(ytm, titulo, artista, carpeta)
+        except Exception as e:
+            fallos.append(f"{artista} - {titulo}: {e}")
+        ventana.after(0, lambda v=i / len(filas): barra.set(v))
+        time.sleep(2)
+    (destino / "fallos.txt").write_text("\n".join(fallos), encoding="utf-8")
+    avisar(lambda: tr("Terminado. Fallos", "Finished. Errors") + f": {len(fallos)}")
 
 
 ventana = ctk.CTk()
 ventana.title("Spotify Local Downloader")
-ventana.geometry("760x480")
+ventana.geometry("920x500")
 ventana.configure(fg_color="#121212")
 
 f_top = ctk.CTkFrame(ventana, fg_color="transparent")
@@ -243,11 +267,33 @@ entrada = ctk.CTkEntry(f_top, placeholder_text="Busca canción o artista...", he
 entrada.pack(side="left", fill="x", expand=True, padx=(0, 10))
 entrada.bind("<Return>", buscar)
 
-ctk.CTkButton(f_top, text="Buscar", command=buscar, height=40, width=100, corner_radius=20,
-              fg_color="#1DB954", hover_color="#1ed760", text_color="black",
-              font=("Segoe UI", 13, "bold")).pack(side="right")
+def cambiar_idioma(valor):
+    global idioma
+    idioma = valor.lower()
+    btn_buscar.configure(text=tr("Buscar", "Search"))
+    entrada.configure(placeholder_text=tr("Busca canción o artista...", "Search song or artist..."))
+    btn_descargar.configure(text=tr("⬇ Descargar MP3", "⬇ Download MP3"))
+    btn_carpeta.configure(text=tr("Cambiar carpeta", "Change folder"))
+    btn_csv.configure(text=tr("Importar CSV", "Import CSV"))
+    if indice_sel is None:
+        lbl_titulo.configure(text=tr("Busca una canción", "Search for a song"))
+    if caratula_ref is None:
+        lbl_caratula.configure(text=tr("Sin carátula", "No cover"))
+    if texto_estado:
+        estado.configure(text=texto_estado())
+    else:
+        estado.configure(text=tr("Listo para buscar.", "Ready to search."))
 
-# La barra inferior y el estado se colocan antes para que no queden cortados
+
+selector = ctk.CTkSegmentedButton(f_top, values=["ES", "EN"], command=cambiar_idioma)
+selector.set("ES")
+selector.pack(side="right", padx=(10, 0))
+
+btn_buscar = ctk.CTkButton(f_top, text="Buscar", command=buscar, height=40, width=100, corner_radius=20,
+              fg_color="#1DB954", hover_color="#1ed760", text_color="black",
+              font=("Segoe UI", 13, "bold"))
+btn_buscar.pack(side="right")
+
 estado = ctk.CTkLabel(ventana, text="Listo para buscar.", text_color="#b3b3b3", font=("Segoe UI", 11))
 estado.pack(side="bottom", pady=(0, 10))
 
@@ -286,15 +332,18 @@ barra = ctk.CTkProgressBar(f_preview, height=6, corner_radius=3, progress_color=
 barra.pack(padx=18, pady=(10, 14), fill="x")
 barra.set(0)
 
+# Los botones se colocan antes que la ruta para que una ruta larga no los tape
+btn_carpeta = ctk.CTkButton(f_bot, text="Cambiar carpeta", command=elegir_carpeta, height=28, width=120,
+              corner_radius=14, fg_color="#242424", hover_color="#333333",
+              font=("Segoe UI", 11))
+btn_carpeta.pack(side="right")
+
+btn_csv = ctk.CTkButton(f_bot, text="Importar CSV", command=lambda: lanzar_csv(bajar_csv),
+                        height=28, width=120, corner_radius=14, fg_color="#1DB954",
+                        hover_color="#1ed760", text_color="black")
+btn_csv.pack(side="right", padx=(0, 8))
+
 lbl_carpeta = ctk.CTkLabel(f_bot, text=f"📁 {carpeta_destino}", text_color="#888888", font=("Segoe UI", 11))
 lbl_carpeta.pack(side="left")
-
-ctk.CTkButton(f_bot, text="Cambiar carpeta", command=elegir_carpeta, height=28, width=120,
-              corner_radius=14, fg_color="#242424", hover_color="#333333",
-              font=("Segoe UI", 11)).pack(side="right")
-
-btn_csv = ctk.CTkButton(f_bot, text="Importar CSV", command=importar_csv, height=28, width=120,
-                        corner_radius=14, fg_color="#1DB954", hover_color="#1ed760", text_color="black")
-btn_csv.pack(side="right", padx=(0, 8))
 
 ventana.mainloop()
