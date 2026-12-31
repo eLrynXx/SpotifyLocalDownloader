@@ -1,7 +1,6 @@
 # 🎵 SpotifyLocalDownloader
 
 ![Windows](https://img.shields.io/badge/Windows-0078D6?logo=windows&logoColor=white)
-![Uso](https://img.shields.io/badge/uso-personal-1DB954)
 
 [Español](#español) | [English](#english)
 
