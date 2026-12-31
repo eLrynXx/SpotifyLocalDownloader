@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+*.exe
+*.mp3
+*.csv
+config.json
+fallos.txt

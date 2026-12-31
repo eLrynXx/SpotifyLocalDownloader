@@ -1,0 +1,6 @@
+ytmusicapi
+yt-dlp[default]
+mutagen
+requests
+customtkinter
+pillow
