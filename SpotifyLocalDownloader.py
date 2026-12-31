@@ -253,7 +253,9 @@ def bajar_csv(filas, destino):
     (destino / "fallos.txt").write_text("\n".join(fallos), encoding="utf-8")
     avisar(lambda: tr("Terminado. Fallos", "Finished. Errors") + f": {len(fallos)}")
 
-
+if sys.platform == "win32":
+    import ctypes
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("rynxj.musicdownloader")
 ventana = ctk.CTk()
 ventana.title("Spotify Local Downloader")
 ventana.geometry("920x500")
@@ -345,5 +347,8 @@ btn_csv.pack(side="right", padx=(0, 8))
 
 lbl_carpeta = ctk.CTkLabel(f_bot, text=f"📁 {carpeta_destino}", text_color="#888888", font=("Segoe UI", 11))
 lbl_carpeta.pack(side="left")
+ICONO = Path(getattr(sys, "_MEIPASS", BASE_DIR)) / "logo.ico"
+if ICONO.exists():
+    ventana.after(250, lambda: ventana.iconbitmap(str(ICONO)))
 
 ventana.mainloop()
