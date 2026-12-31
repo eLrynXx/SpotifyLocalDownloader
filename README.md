@@ -5,7 +5,6 @@
 
 [Español](#español) | [English](#english)
 
-> Proyecto privado de aprendizaje, no afiliado a Spotify ni a YouTube. / Private learning project, not affiliated with Spotify or YouTube.
 
 ## Español
 
