@@ -1,6 +1,7 @@
 # SpotifyLocalDownloader.py
 import csv
 import json
+import os
 import re
 import sys
 import threading
@@ -21,6 +22,8 @@ from descargar_todo import descargar as descargar_cancion, limpiar
 
 ctk.set_appearance_mode("dark")
 BASE_DIR = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
+BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", BASE_DIR))
+os.environ["PATH"] = str(BUNDLE_DIR) + os.pathsep + os.environ.get("PATH", "")
 CONFIG_FILE = BASE_DIR / "config.json"
 CARPETA_DEFAULT = r"C:\MotivosDeWorks\SpotifyLocal"
 
@@ -253,6 +256,7 @@ def bajar_csv(filas, destino):
     (destino / "fallos.txt").write_text("\n".join(fallos), encoding="utf-8")
     avisar(lambda: tr("Terminado. Fallos", "Finished. Errors") + f": {len(fallos)}")
 
+
 if sys.platform == "win32":
     import ctypes
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("rynxj.musicdownloader")
@@ -268,6 +272,7 @@ entrada = ctk.CTkEntry(f_top, placeholder_text="Busca canción o artista...", he
                        corner_radius=20, fg_color="#242424", border_width=0, font=("Segoe UI", 13))
 entrada.pack(side="left", fill="x", expand=True, padx=(0, 10))
 entrada.bind("<Return>", buscar)
+
 
 def cambiar_idioma(valor):
     global idioma
@@ -292,8 +297,8 @@ selector.set("ES")
 selector.pack(side="right", padx=(10, 0))
 
 btn_buscar = ctk.CTkButton(f_top, text="Buscar", command=buscar, height=40, width=100, corner_radius=20,
-              fg_color="#1DB954", hover_color="#1ed760", text_color="black",
-              font=("Segoe UI", 13, "bold"))
+                           fg_color="#1DB954", hover_color="#1ed760", text_color="black",
+                           font=("Segoe UI", 13, "bold"))
 btn_buscar.pack(side="right")
 
 estado = ctk.CTkLabel(ventana, text="Listo para buscar.", text_color="#b3b3b3", font=("Segoe UI", 11))
@@ -336,8 +341,8 @@ barra.set(0)
 
 # Los botones se colocan antes que la ruta para que una ruta larga no los tape
 btn_carpeta = ctk.CTkButton(f_bot, text="Cambiar carpeta", command=elegir_carpeta, height=28, width=120,
-              corner_radius=14, fg_color="#242424", hover_color="#333333",
-              font=("Segoe UI", 11))
+                            corner_radius=14, fg_color="#242424", hover_color="#333333",
+                            font=("Segoe UI", 11))
 btn_carpeta.pack(side="right")
 
 btn_csv = ctk.CTkButton(f_bot, text="Importar CSV", command=lambda: lanzar_csv(bajar_csv),
@@ -347,7 +352,7 @@ btn_csv.pack(side="right", padx=(0, 8))
 
 lbl_carpeta = ctk.CTkLabel(f_bot, text=f"📁 {carpeta_destino}", text_color="#888888", font=("Segoe UI", 11))
 lbl_carpeta.pack(side="left")
-ICONO = Path(getattr(sys, "_MEIPASS", BASE_DIR)) / "logo.ico"
+ICONO = BUNDLE_DIR / "logo.ico"
 if ICONO.exists():
     ventana.after(250, lambda: ventana.iconbitmap(str(ICONO)))
 
